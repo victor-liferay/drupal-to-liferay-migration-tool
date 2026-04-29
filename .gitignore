@@ -1,0 +1,104 @@
+# =============================================================================
+# Drupal → Liferay Migration Tool — .gitignore
+# =============================================================================
+# Layered by purpose: Liferay workspace artefacts at the top (inherited from
+# the Liferay workspace template), then this project's own scratch space,
+# then language/IDE/agent boilerplate.
+
+# -----------------------------------------------------------------------------
+# Liferay workspace
+# -----------------------------------------------------------------------------
+**/*.iml
+**/.ivy
+**/.classpath
+**/.project
+**/.sass-cache
+**/.settings
+**/bin
+**/build
+**/build_gradle
+**/dist
+**/node_modules
+**/node_modules_cache
+**/test-coverage
+**/tmp
+**/.web_bundle_build
+.gradle
+/bundles
+/gradle-*.properties
+/plugins-sdk/**/classes
+/plugins-sdk/**/ivy.xml.MD5
+/plugins-sdk/**/liferay-hook.xml.processed
+/plugins-sdk/build.*.properties
+/plugins-sdk/dependencies/**/*.jar
+/plugins-sdk/dist
+/plugins-sdk/lib
+test-results
+
+# -----------------------------------------------------------------------------
+# Migrator runtime artefacts
+# -----------------------------------------------------------------------------
+# State DB, HTML/CSV reports, intermediate JSON dumps. Regenerated on every
+# `migrator run`; never commit.
+migration_output/
+
+# Temporary backup folders we sometimes create when iterating on the SI.
+_si-backup/
+
+# -----------------------------------------------------------------------------
+# Generated Site Initializer Client Extensions
+# -----------------------------------------------------------------------------
+# The migrator emits the SI under `client-extensions/drupal-schema-<slug>/`.
+# Each environment generates its own — never commit them. Hand-written CEs
+# (if any) are explicitly named below to escape this glob.
+client-extensions/drupal-schema-*/
+!client-extensions/.gitkeep
+
+# Build output and packaged ZIPs from `blade gw deploy`.
+client-extensions/*/build/
+client-extensions/*/dist/
+client-extensions/*.zip
+
+# -----------------------------------------------------------------------------
+# Python
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# -----------------------------------------------------------------------------
+# IDE & editor metadata
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# -----------------------------------------------------------------------------
+# AI agent / LLM tooling — personal config, not portable
+# -----------------------------------------------------------------------------
+.claude/
+.cursor/
+.gemini/
+.windsurf/
+.github/copilot-instructions.md
+.github/instructions/
+.workspace-rules/
+
+# Obsidian workspace settings (sometimes ship with Kanvas-style boards)
+.obsidian/
+
+# -----------------------------------------------------------------------------
+# Personal planning workspace (Kanvas)
+# -----------------------------------------------------------------------------
+Kanvas/
+
+# -----------------------------------------------------------------------------

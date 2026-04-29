@@ -1,0 +1,209 @@
+# =============================================================================
+# Drupal → Liferay DXP Migration Tool — Example Configuration
+# =============================================================================
+# This file ships with the repository as a working starting point. The values
+# below are deliberately generic (Liferay's bundled "test/test" admin account,
+# Drupal's "admin/admin" install default, the Guest site ID 20121 every fresh
+# Liferay creates) so a developer who clones the repo can run the migrator
+# against a vanilla local stack without any further setup.
+#
+# Before running against a real environment:
+#   - Replace the credentials with your own (and DO NOT commit the changes).
+#   - Update liferay_site_id to the numeric ID of your target site.
+#   - Update liferay_bundles_path if your Liferay bundle lives elsewhere.
+#   - Pin content_structure_ids only if you want to override the connector's
+#     ERC-based DDM resolution (most setups do not need this).
+#
+# Usage:
+#   python -m migrator.cli run --config config.yaml
+#   python -m migrator.cli run --config config.yaml --dry-run
+#   python -m migrator.cli verify-readiness --config config.yaml \
+#       --site-initializer client-extensions/drupal-schema-<slug>/site-initializer
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# Source: Drupal
+# -----------------------------------------------------------------------------
+
+# Base URL of the Drupal site — no trailing slash.
+drupal_url: "http://localhost:8888/"
+
+# Credentials for Drupal JSON:API access.
+# The account must have permission to access:
+#   - /jsonapi/node/*
+#   - /jsonapi/taxonomy_term/*
+#   - /jsonapi/user/user       (requires authenticated session for email field)
+#   - /jsonapi/file/file
+#   - /jsonapi/media/*
+#   - /jsonapi/menu_link_content/*
+drupal_user: "admin"
+drupal_password: "admin"
+
+
+# -----------------------------------------------------------------------------
+# Target: Liferay DXP 2026.Q1 LTS
+# -----------------------------------------------------------------------------
+
+# Base URL of the Liferay instance — no trailing slash.
+# Default for local development: http://localhost:8080
+liferay_url: "http://localhost:8080"
+
+# Credentials for Liferay Headless APIs (HTTP Basic Auth).
+# The account must have the Administrator role so it can:
+#   - Create Taxonomy Vocabularies and Categories
+#   - Create User Accounts
+#   - Upload Documents
+#   - Create Structured Content (Web Content Articles)
+#   - Create Object Definitions and publish them
+#   - Create Object Entries
+#   - Create Navigation Menus
+liferay_user: "test@liferay.com"
+liferay_password: "test"
+
+# Liferay site ID to migrate content into.
+# Discover your site ID via:
+#   GET http://localhost:8080/o/headless-admin-user/v1.0/my-user-account
+# Look for the entry in `siteBriefs` whose `descriptiveName` matches the
+# `siteName` declared in your Site Initializer's client-extension.yaml; the
+# `id` field of that entry is what goes here.
+# The default "Guest" site ID is typically 20121 on a fresh Liferay install.
+liferay_site_id: 20121
+
+# Pin DDM Structure IDs by Drupal bundle. The Site Initializer creates these
+# structures so the migration pipeline never sees them and they are not in
+# the state DB. The node mapper uses this map to resolve contentStructureId
+# for each migrated article/page. Run `verify-readiness --config config.yaml`
+# to discover the IDs after the SI has been deployed.
+#content_structure_ids:
+#  article: 35704
+#  page:    35700
+
+
+# -----------------------------------------------------------------------------
+# Run options
+# -----------------------------------------------------------------------------
+
+# Directory where the migration tool writes its outputs:
+#   - migration_state.db       SQLite progress database (checkpoints, failures, warnings)
+#   - migration_report.html    Visual HTML summary (table + Failures + Warnings sections)
+#   - migration_report.csv     Spreadsheet summary (one row per entity type)
+#   - migration_failures.csv   Per-record failure log (source ID + error message)
+# Relative paths are resolved from the current working directory.
+output_dir: "migration_output"
+
+# resume: When true, the pipeline skips entity types and individual records
+# that are already recorded in the state database as successfully migrated.
+# Set to true after a partial run to continue from where it left off.
+# Set to false to force a full re-run (existing records will be upserted via
+# externalReferenceCode — no duplicates are created in Liferay).
+resume: false
+
+# dry_run: When true, the pipeline reads from Drupal and transforms data but
+# does NOT write anything to Liferay.  Use this to validate your mappings and
+# check for transformation errors before committing to the real migration.
+dry_run: false
+
+# db_mode: When true, instructs compatible source connectors to use a direct
+# database connection instead of the JSON:API.  Useful when the Drupal site is
+# offline or when JSON:API performance is insufficient for large datasets.
+# The concrete DrupalSourceConnector implementation must support this flag;
+# the pipeline itself does not change behaviour based on this setting.
+db_mode: false
+
+# no_progress: When true, disables the tqdm live progress bar.
+# Recommended for CI pipelines, Docker environments, or any context where
+# ANSI escape codes would clutter the log output.
+# Can also be set per-run with the --no-progress CLI flag.
+no_progress: false
+
+
+# -----------------------------------------------------------------------------
+# Site Initializer integration
+# -----------------------------------------------------------------------------
+
+# liferay_strict_si: When true (default), the LiferayTargetConnector resolves
+# DDM Structure / Object Definition / Picklist IDs by externalReferenceCode and
+# never tries to create them via the Headless API. Schema is expected to come
+# from a deployed Site Initializer Client Extension.
+#
+# When false, the connector falls back to legacy behaviour: DDM Structures use
+# the pre-installed "Basic Web Content" structure when an ERC is not found
+# (Object Definitions still raise — there is no soft fallback for those).
+#
+# Strict mode is the supported path for production. Set it to false only for
+# partial migrations and demos where the Site Initializer hasn't been deployed
+# for every bundle yet.
+liferay_strict_si: true
+
+# Absolute or workspace-relative path to the Liferay bundles/ directory.
+# When set, `migrator run` regenerates the Site Initializer, hashes the ZIP,
+# and copies it into <liferay_bundles_path>/osgi/client-extensions/ if the
+# digest hasn't been deployed before — then tails catalina.out for
+# "STARTED <erc>". Idempotent: same digest -> no-op.
+# Leave commented to skip auto-deploy and deploy manually with `blade gw deploy`.
+liferay_bundles_path: "./bundles"
+
+# Maximum seconds to wait for "STARTED <erc>" after copying the SI ZIP.
+# Default 180; bump for slow VMs.
+liferay_si_deploy_timeout: 180
+
+
+# -----------------------------------------------------------------------------
+# Content type routing
+# -----------------------------------------------------------------------------
+
+# object_content_types: List of Drupal bundle machine names that should be
+# migrated as Liferay Object Definitions (data-centric, schema-first approach).
+# All other content types are migrated as DDM Structures (editorial / Web Content).
+# Example: ["event", "product", "job_listing"]
+object_content_types: []
+
+
+# -----------------------------------------------------------------------------
+# Internationalisation
+# -----------------------------------------------------------------------------
+
+# translation_languages: Additional language codes to fetch from Drupal and
+# push as i18n fields to Liferay (name_i18n, description_i18n).
+# Omit the default site language — only list the extra languages here.
+# Drupal serves translations via the Accept-Language header on the JSON:API.
+# Example: ["es", "fr", "de"]
+translation_languages: []
+
+
+# -----------------------------------------------------------------------------
+# User role mapping
+# -----------------------------------------------------------------------------
+
+# user_role_map: Maps Drupal role machine names to Liferay role names.
+# Built-in defaults cover the most common roles. Add entries here to map
+# custom Drupal roles or to override the defaults.
+# The built-in defaults are:
+#   administrator  -> Administrator
+#   editor         -> Content Reviewer
+#   content_editor -> Content Reviewer
+#   author         -> Power User
+#   publisher      -> Power User
+# "authenticated" and "anonymous" are always skipped (Liferay defaults).
+# Example:
+#   user_role_map:
+#     site_editor: "Site Member"
+#     news_author: "Power User"
+user_role_map: {}
+
+
+# -----------------------------------------------------------------------------
+# Notes on entity migration order
+# -----------------------------------------------------------------------------
+# The migration tool processes entity types in the order returned by the source
+# connector.  The recommended order (from drupal-liferay-mapping.md) is:
+#
+# Phase 0 — Schema / Structure
+#   1. taxonomy_vocabulary
+#   2. object_definition        (data-centric content types)
+#   3. ddm_structure            (editorial content types, via Batch Engine)
+#   4. picklist_definition
+#
+# Phase 1 — Reference / Supporting Data
+#  
